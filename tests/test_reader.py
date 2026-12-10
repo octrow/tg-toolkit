@@ -69,7 +69,7 @@ def test_env_is_the_last_resort(tmp_path):
 
 
 def test_missing_credentials_raise_actionable_error():
-    with pytest.raises(RuntimeError, match="my.telegram.org"):
+    with pytest.raises(RuntimeError, match=r"my\.telegram\.org"):
         resolve_credentials(env={})
 
 
