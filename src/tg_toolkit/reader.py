@@ -205,12 +205,24 @@ def scan_messages(client, entity, *, min_id: int = 0, since: datetime | None = N
                   progress_every: int = 25, label: str = "",
                   sleep: Callable[[float], None] = time.sleep,
                   flood_error: type[BaseException] | None = None,
+                  on_truncated: Callable[[], None] | None = None,
                   **iter_kwargs) -> Iterator:
     """Yield messages newest-first, incrementally, paced, and bounded.
 
     ``since``/``until`` bound the time window, ``min_id`` skips what a previous
     run already saw, ``max_scan`` is the hard backstop. Extra ``iter_kwargs`` go
     straight to ``client.iter_messages``.
+
+    ``on_truncated`` is called once when ``max_scan`` cuts the scan, i.e. a
+    further message exists that is not older than ``since``. It does not fire when
+    the scan ends by itself (also with exactly ``max_scan`` messages), nor when a
+    caller ``limit=`` ends it first. **After a cut newest-first scan do not
+    advance the cursor:** messages between the old ``min_id`` and the oldest one
+    yielded were not read, and a later ``min_id`` past them skips them for good.
+    Rerun with the same ``min_id`` and a higher ``max_scan`` first: the same cap
+    only rereads the same newest messages.
+    A ``reverse=True`` scan leaves only newer messages unread, so there the
+    highest id read stays a safe cursor.
     """
     if iter_kwargs.get("reverse") and (since is not None or until is not None):
         # Silent-failure guard: the since/until verdicts assume newest-first, so a
@@ -231,6 +243,9 @@ def scan_messages(client, entity, *, min_id: int = 0, since: datetime | None = N
             if max_scan is not None and scanned >= max_scan:
                 log.warning("chat %s: hit max_scan=%d, stopping early; older messages not read",
                             label or getattr(entity, "id", entity), max_scan)
+                date = getattr(msg, "date", None)
+                if on_truncated and (since is None or date is None or date >= since):
+                    on_truncated()
             break
         if verdict == SKIP:
             continue
@@ -248,6 +263,11 @@ def collect(client, entity, mapper: Callable[[object], object | None], *,
     ``mapper`` returning None is the skip hook (service messages, empty text).
     ``sort_key`` re-sorts the newest-first result — pass it when the caller needs
     the **last** row to carry the highest id (the next run's cursor).
+
+    The returned list carries no sign that ``max_scan`` cut the scan: pass
+    ``on_truncated`` (see :func:`scan_messages`) and, if it fires, keep the old
+    cursor and rerun with a higher ``max_scan``, otherwise the unread older
+    messages are skipped for good.
     """
     rows = [row for msg in scan_messages(client, entity, **scan_kwargs)
             if (row := mapper(msg)) is not None]
@@ -271,6 +291,9 @@ def read_messages(*, api_id: int, api_hash: str, session: str | Path,
     (``DEFAULT_WINDOW_DAYS``) and ``max_scan`` is ``DEFAULT_MAX_SCAN``. Pass
     ``since=None`` / ``max_scan=None`` to disable either. A ``reverse=True`` scan
     gets no default ``since`` (the verdicts assume newest-first).
+
+    The ``max_scan`` default applies here, so a caller keeping a cursor should
+    pass ``on_truncated`` and not advance it when that fires.
     """
     collect_kwargs.setdefault("max_scan", DEFAULT_MAX_SCAN)
     if not collect_kwargs.get("reverse"):

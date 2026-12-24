@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `on_truncated` callback for `scan_messages`, `collect` and `read_messages`: called when `max_scan` cuts a scan, so a caller can keep its old cursor.
+
 ## [0.1.4] - 2026-11-05
 
 ### Changed

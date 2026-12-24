@@ -51,15 +51,18 @@ def to_post(msg):
         return None                       # returning None skips the message
     return RawPost(post_id=f"telegram:{handle}:{msg.id}", text=text, ...)
 
+cut = []
 posts = read_messages(
     api_id=api_id, api_hash=api_hash, session=session, target=f"@{handle}",
     mapper=to_post,
     min_id=last_seen_msg_id(cursor),      # incremental
     since=window_cutoff(60),              # recency window, days
     max_scan=500,                         # backstop
+    on_truncated=lambda: cut.append(True),  # max_scan left messages unread
     label=f"@{handle}",
     sort_key=lambda p: int(p.post_id.rsplit(":", 1)[-1]),   # last row = new cursor
 )
+# if cut: do not save the new cursor, rerun with a higher max_scan (same min_id)
 ```
 
 More examples (several chats, live export, offline parse, push): [docs/usage.md](docs/usage.md).

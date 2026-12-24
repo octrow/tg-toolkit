@@ -408,3 +408,42 @@ def test_max_scan_warning_names_the_chat_and_limit(caplog):
         list(scan_messages(client, types.SimpleNamespace(id=4242), max_scan=5,
                            flood_error=FakeFloodWaitError, sleep=lambda s: None))
     assert "4242" in caplog.text and "max_scan=5" in caplog.text
+
+
+# --- truncated signal --------------------------------------------------------
+
+def cuts(ids_and_days, **kw) -> int:
+    fired = []
+    collect(FakeClient(msgs(*ids_and_days)), object(), lambda m: m,
+            on_truncated=lambda: fired.append(1), flood_error=FakeFloodWaitError, **kw)
+    return len(fired)
+
+
+@pytest.mark.parametrize(("kw", "fired"), [
+    ({"max_scan": 2}, 1),                       # a third message is left unread
+    ({"max_scan": 2, "min_id": 1}, 0),          # exactly max_scan above the cursor
+    ({"max_scan": 3}, 0),                       # chat holds exactly max_scan
+    ({"max_scan": 2, "since": at(15)}, 0),      # the next one is outside the window anyway
+    ({"max_scan": 2, "since": at(10)}, 1),      # the next one is still inside it
+    ({"max_scan": 2, "reverse": True}, 1),
+    ({}, 0),
+])
+def test_on_truncated_fires_only_when_the_cap_cuts_the_scan(kw, fired):
+    assert cuts([(3, 20), (2, 20), (1, 10)], **kw) == fired
+
+
+def test_read_messages_passes_on_truncated_through(monkeypatch):
+    client = FakeClient(msgs((3, 20), (2, 20), (1, 20)))
+    monkeypatch.setattr(reader, "make_client", lambda *a, **k: client)
+    fired = []
+    rows = reader.read_messages(api_id=1, api_hash="h", session="s", target="t",
+                                mapper=lambda m: m.id, max_scan=2, since=None,
+                                on_truncated=lambda: fired.append(1),
+                                flood_error=FakeFloodWaitError)
+    assert rows == [3, 2] and fired == [1]
+
+
+def test_a_cut_reverse_scan_leaves_only_newer_messages_unread():
+    rows = collect(FakeClient(msgs((3, 20), (2, 20), (1, 10))), object(), lambda m: m.id,
+                   max_scan=2, reverse=True, flood_error=FakeFloodWaitError)
+    assert rows == [1, 2]

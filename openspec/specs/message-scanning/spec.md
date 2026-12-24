@@ -131,6 +131,26 @@ first run degenerates into a full-history backfill.
 - **THEN** each bound applies and the result respects all three
 - **Anchor**: `tests/test_reader.py::test_since_and_min_id_and_max_scan_compose`
 
+### Requirement: A scan cut by the cap is signalled
+
+When `max_scan` stops a scan while a further message exists that is not older
+than `since`, `scan_messages` MUST call `on_truncated` once, if given. It MUST
+NOT call it when the scan ends by itself. After a cut newest-first scan the
+caller must not advance its cursor until a rerun with a higher `max_scan` has
+read the gap.
+
+#### Scenario: The callback fires only on a real cut
+
+- **WHEN** a scan ends at the cap, at exactly the cap, or before the window edge
+- **THEN** `on_truncated` is called only in the first case
+- **Anchor**: `tests/test_reader.py::test_on_truncated_fires_only_when_the_cap_cuts_the_scan`
+
+#### Scenario: The one-shot read passes the callback through
+
+- **WHEN** `read_messages` is given `on_truncated` and the cap cuts the scan
+- **THEN** the callback is called and the return value is the usual list
+- **Anchor**: `tests/test_reader.py::test_read_messages_passes_on_truncated_through`
+
 ### Requirement: Scans are incremental by server-side min_id
 
 The cursor from the previous run MUST be passed to Telethon as `min_id` so the

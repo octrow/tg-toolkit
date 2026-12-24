@@ -133,7 +133,8 @@ class FakeClient:
     def iter_messages(self, entity, **kwargs):
         self.iter_kwargs = kwargs
         min_id = kwargs.get("min_id") or 0
-        return iter([m for m in self.messages if m.id > min_id])
+        found = [m for m in self.messages if m.id > min_id]
+        return iter(found[::-1] if kwargs.get("reverse") else found)
 
 
 class FloodingIterator:

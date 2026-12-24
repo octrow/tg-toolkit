@@ -13,7 +13,7 @@ reader:  resolve_credentials(api_id=None, api_hash=None, *, cache_path=None, env
          iter_flood_safe(iterator, *, sleep, flood_error=None, label="") -> Iterator
          scan_messages(client, entity, *, min_id=0, since=None, until=None, max_scan=None,
                        wait_time=1.0, progress=None, progress_every=25, label="",
-                       **iter_kwargs) -> Iterator
+                       on_truncated=None, **iter_kwargs) -> Iterator
          collect(client, entity, mapper, *, sort_key=None, **scan_kwargs) -> list
          read_messages(*, api_id, api_hash, session, target, mapper, **collect_kwargs) -> list
 

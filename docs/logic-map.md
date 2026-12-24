@@ -97,6 +97,7 @@ Branches:
 - `until` set → `offset_date=until` unless the caller passed `offset_date`;
 - verdict per message (`scan_decision`, in order): `scanned >= max_scan` → STOP; date `< since` → STOP; date `>= until` → SKIP; no date → TAKE;
 - STOP at `max_scan` logs one warning with the chat id and the limit; STOP by `since` is silent;
+- the same STOP calls `on_truncated()` (if given) unless the next message is older than `since`; not called when the iterator ends by itself (also at exactly `max_scan` messages);
 - `progress(scanned)` every `progress_every` (25) taken messages.
 `scanned` counts only TAKE messages: SKIPped ones do not count toward `max_scan`, so a caller `offset_date` later than `until` makes the SKIPs unbounded.
 No `limit` is passed to Telethon: the STOP at `max_scan` is reached by pulling message `max_scan+1`, which can cost one more GetHistory chunk (100 messages).
@@ -108,7 +109,7 @@ Module: `reader`
 
 Decides: which rows survive and their order.
 `mapper(msg)` returning None drops the message, after the scan: dropped messages still count toward `max_scan`. `sort_key` re-sorts ascending so the last row carries the highest id.
-The result carries no sign that `max_scan` cut the scan (only the log warning with chat id and limit). A caller that stores the last row's id as the next `min_id` then skips, for good, every message between the old cursor and the oldest one taken (#10).
+The returned list carries no sign that `max_scan` cut the scan; `on_truncated` (A5) does. A caller that stores the last row's id as the next `min_id` after a cut newest-first scan skips, for good, every message between the old cursor and the oldest one taken (#10). With `reverse=True` only newer messages are left, so that cursor is safe.
 Module: `reader`
 
 ### A7. read_messages
@@ -197,4 +198,4 @@ Side effects: `resolve_credentials` writes the cache file (and creates its paren
 ## Known gaps
 
 - `flood_sleep_threshold` is set on the session, which Telethon ignores; the real threshold is 60 s (#8).
-- A `max_scan` cut is invisible to `collect` callers; advancing the cursor skips the gap for good (#10).
+- A `max_scan` cut is visible only to callers that pass `on_truncated`; others that advance the cursor skip the gap for good (#10).

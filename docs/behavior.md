@@ -12,6 +12,7 @@ How each module acts, and why.
 - **Scans are bounded.** Iteration goes newest-first and stops at the first message older than `since`,
   because everything after it is older too. `max_scan` is the backstop for a very busy chat. Without
   both, a first run turns into a full-history backfill.
+  `on_truncated` is called when `max_scan` cuts a scan; after a cut, do not advance the cursor and rerun with a higher `max_scan`: the same cap reads the same newest messages again.
 - **Incremental by `min_id`.** Telegram filters on the server side. `last_seen_msg_id` accepts a bare id
   or a namespaced one (`"telegram:<handle>:<msg_id>"`) and turns an unparseable cursor into `0` (a full
   windowed scan) instead of raising, so a corrupt cursor doesn't stop collection.

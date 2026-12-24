@@ -63,7 +63,7 @@ Hand-derived from the constants above (assumed, not measured): 100k messages / 1
 ## 3. API contract
 
 Public API is `src/tg_toolkit/__init__.py` (`__all__`), listed in logic-map "Entry points". n/a as HTTP.
-Contract gaps that matter for callers: `collect` returns a bare list, with no flag that `max_scan` truncated it, only a log warning naming the chat and the limit (logic-map A6, #10).
+Contract gaps that matter for callers: `collect` returns a bare list; a `max_scan` cut is reported only to a caller that passes `on_truncated`, besides a log warning naming the chat and the limit (logic-map A6, #10).
 
 ## 4. High-level architecture
 
@@ -117,7 +117,7 @@ Cache: n/a (the only cache is the credentials file; invalidation is manual, and 
 ## Risks
 
 - MEDIUM: bare `collect`/`scan_messages` have no default bound by design (only `read_messages` applies `DEFAULT_MAX_SCAN=500` and a 60-day `since`, `src/tg_toolkit/reader.py`), so a caller that opens its own client and passes neither does a full-history scan on a large chat (~17 min at 100k messages, assumed) and invites FloodWait. See logic-map "Entry points".
-- HIGH: truncation by `max_scan` is visible only as a log warning (chat id and limit), not in the result; storing the last row id as next `min_id` skips messages permanently (`reader.py` `scan_messages`/`collect`, logic-map #10).
+- HIGH: truncation by `max_scan` is not in the result; a caller that does not pass `on_truncated` (added 2026-12-25) and stores the last row id as next `min_id` skips messages permanently (`reader.py` `scan_messages`/`collect`, logic-map #10).
 - MEDIUM: `iter_flood_safe` sleeps `exc.seconds` with no cap or repeat limit (`reader.py:178-194`); a long ban stalls a caller for hours.
 - MEDIUM: `flood_sleep_threshold` is set on the session where Telethon ignores it (`reader.py:99`, #8); the effective 60 s threshold hides waits from `iter_flood_safe`.
 - MEDIUM: `subprocess.run` without timeout blocks `notify` (`src/tg_toolkit/push.py:84`, #2).

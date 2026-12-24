@@ -29,7 +29,9 @@ LOW (details in [the fixes plan](docs/plans/2026-11-05-logic-map-fixes.md))
 
 - [ ] Fix order from the logic-map plan: 1) #13, #1, #2; 2) #8, then #10; 3) #4, #9, #11, #5; 4) #12, #6. [order of work](docs/plans/2026-11-05-logic-map-fixes.md)
 - [ ] Close the logic-map plan: every finding has ✅ or a "keep as is" decision; Known gaps in the map lists every open HIGH/MEDIUM finding. [done when](docs/plans/2026-11-05-logic-map-fixes.md)
-- [ ] Expose a "truncated" signal from `collect` (callback or attribute), or document that the cursor must not advance after a cap hit. logic-map #10
+- [x] ✅ 2026-12-25: `on_truncated` callback in `scan_messages`/`collect`/`read_messages`, docstrings say not to advance the cursor after a cut. logic-map #10
+- [ ] HIGH: get_cool_event has the #10 data loss today: `collect` with `max_scan=500` (`~/dev/get_cool_event/src/gce/adapters/telegram.py:89`) and the cursor moves to the newest post (`src/gce/adapters/base.py:95-107`). Fix there: pass `on_truncated`. Note: keeping the old cursor alone rereads the same newest 500 each run; reading the gap needs a higher cap or a backwards pass.
+- [ ] LOW: the `max_scan` warning also fires when the next message is older than `since`, i.e. nothing in the window was cut. [reader.py](src/tg_toolkit/reader.py) `scan_messages`
 
 ## Идеи
 
